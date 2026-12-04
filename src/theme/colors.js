@@ -1,0 +1,16 @@
+export const colors = {
+  electricity: '#F3CF66',
+  gas: '#F0785A',
+  water: '#258EFF',
+  primary: '#384FC7',
+  accent: '#D94DBA',
+  ink: '#263052',
+  muted: '#68708A',
+  background: '#FAF7FF',
+  surface: '#FFFFFF',
+  danger: '#C94C65',
+  border: '#E8E4EF',
+  electricitySoft: '#FFF3D1',
+  gasSoft: '#FFE5DC',
+  waterSoft: '#E1F3FF',
+};
