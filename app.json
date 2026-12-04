@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Bijli Gas Paani Tracker",
+    "slug": "bijli-gas-paani-tracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": ["**/*"]
+  }
+}
