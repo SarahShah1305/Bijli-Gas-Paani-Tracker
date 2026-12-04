@@ -1,4 +1,6 @@
 import { systemPrompt } from './prompts.js';
+import { Platform } from 'react-native';
+import { auth } from '../data/firebase.js';
 
 // Allow slower mobile connections and Gemini tool-call round trips to complete.
 const DEFAULT_TIMEOUT_MS = 60000;
@@ -6,26 +8,34 @@ const DEFAULT_TIMEOUT_MS = 60000;
 function config() {
   const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
   const model = process.env.EXPO_PUBLIC_GEMINI_MODEL;
+  if (Platform.OS === 'web' && !apiKey) return { proxy: true };
   if (!apiKey || !model) throw new Error('Gemini is not configured. Add the API key and model to .env.');
-  return { apiKey, model };
+  return { apiKey, model, proxy: false };
 }
 
 export async function generateGeminiContent({ contents, tools, systemInstruction = systemPrompt, timeoutMs = DEFAULT_TIMEOUT_MS }) {
-  const { apiKey, model } = config();
+  const { apiKey, model, proxy } = config();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    const token = proxy ? await auth?.currentUser?.getIdToken() : null;
+    if (proxy && !token) throw new Error('Sign in to use the AI planner.');
+    const endpoint = proxy
+      ? '/api/gemini'
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(proxy ? { Authorization: `Bearer ${token}` } : {}) },
       signal: controller.signal,
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemInstruction }] }, contents, ...(tools ? { tools } : {}) }),
+      body: JSON.stringify(proxy
+        ? { systemInstruction, contents, ...(tools ? { tools } : {}) }
+        : { systemInstruction: { parts: [{ text: systemInstruction }] }, contents, ...(tools ? { tools } : {}) }),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (response.status === 429) throw new Error('Gemini is busy or its free-tier limit was reached. Please try again shortly.');
-      if (response.status === 401 || response.status === 403) throw new Error('Gemini rejected the API key. Check the demo key in .env.');
-      throw new Error(payload.error?.message || `Gemini request failed (${response.status}).`);
+      if (!proxy && (response.status === 401 || response.status === 403)) throw new Error('Gemini rejected the API key. Check the key in .env.');
+      throw new Error((typeof payload.error === 'string' ? payload.error : payload.error?.message) || `Gemini request failed (${response.status}).`);
     }
     return payload;
   } catch (error) {
