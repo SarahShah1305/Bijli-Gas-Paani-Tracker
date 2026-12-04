@@ -8,13 +8,14 @@ import {
   View,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { NotoNastaliqUrdu_400Regular } from "@expo-google-fonts/noto-nastaliq-urdu";
 import PressableScale from "./src/components/PressableScale";
 import { loadSampleData } from "./harness/sampleData";
 import { useDirection } from "./src/hooks/useDirection";
 import { t } from "./src/i18n/strings";
+import { InsightsScreen } from "./src/screens/InsightsScreen";
 import { TasksScreen } from "./src/screens/TasksScreen";
 import { useTheme } from "./src/theme";
 
@@ -39,7 +40,6 @@ function AppContent() {
   const [schedules, setSchedules] = useState([]);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [sampleLoaded, setSampleLoaded] = useState(false);
-  const insets = useSafeAreaInsets();
   const direction = useDirection(language);
   const styles = useMemo(() => createAppStyles(colors, direction), [colors, direction.rtl]);
 
@@ -76,7 +76,7 @@ function AppContent() {
           onPress={() => setLanguage((current) => (current === "en" ? "ur" : "en"))}
           style={styles.actionButton}
         >
-          <Text style={styles.actionText}>{language === "en" ? t("language.ur", language) : "EN"}</Text>
+          <Text style={styles.actionText}>{language === "en" ? t("language.ur", language) : t("language.en", language)}</Text>
         </PressableScale>
         <PressableScale
           accessibilityLabel={t("app.settings", language)}
@@ -97,11 +97,11 @@ function AppContent() {
             language={language}
           />
         ) : (
-          <PreviewInsights schedules={schedules} language={language} styles={styles} />
+          <InsightsScreen schedules={schedules} language={language} />
         )}
       </View>
 
-      <View style={[styles.tabBar, { marginBottom: Math.max(insets.bottom, 8) }]}>
+      <View style={[styles.tabBar, { marginBottom: 8 }]}>
         {tabs.map((item) => (
           <PressableScale
             key={item}
@@ -126,19 +126,6 @@ function AppContent() {
         onLoadSamples={loadSamples}
       />
     </SafeAreaView>
-  );
-}
-
-function PreviewInsights({ schedules, language, styles }) {
-  return (
-    <View style={styles.previewInsights}>
-      <Text style={styles.previewTitle}>{t("insights.title", language)}</Text>
-      <Text style={styles.previewBody}>
-        {schedules.length
-          ? `${schedules.length} · ${t("insights.timeline", language)}`
-          : t("insights.emptyBody", language)}
-      </Text>
-    </View>
   );
 }
 
@@ -197,7 +184,7 @@ function createAppStyles(colors, direction) {
       borderRadius: 999,
       backgroundColor: colors.card,
     },
-    actionText: { color: colors.accent, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily },
+    actionText: { color: colors.accent, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily, lineHeight: 14 * direction.lineHeightMultiplier },
     content: { flex: 1 },
     tabBar: {
       flexDirection: direction.rowDirection,
@@ -216,11 +203,8 @@ function createAppStyles(colors, direction) {
     },
     tabButton: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 18 },
     tabButtonSelected: { backgroundColor: colors.accentSoft },
-    tabText: { color: colors.muted, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily },
+    tabText: { color: colors.muted, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily, lineHeight: 14 * direction.lineHeightMultiplier },
     tabTextSelected: { color: colors.accent },
-    previewInsights: { flex: 1, justifyContent: "center", paddingHorizontal: 28, gap: 14 },
-    previewTitle: { color: colors.text, fontSize: 28, fontWeight: "800", fontFamily: direction.fontFamily },
-    previewBody: { color: colors.muted, fontSize: 16, lineHeight: 26, fontFamily: direction.fontFamily },
     modalRoot: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: colors.scrim },
     modalScrim: { ...StyleSheet.absoluteFillObject },
     settingsCard: {
@@ -232,13 +216,13 @@ function createAppStyles(colors, direction) {
       backgroundColor: colors.surface,
     },
     settingsHeader: { flexDirection: direction.rowDirection, alignItems: "center", justifyContent: "space-between" },
-    settingsTitle: { color: colors.text, fontSize: 22, fontWeight: "800", fontFamily: direction.fontFamily },
-    settingsBody: { color: colors.muted, fontSize: 15, lineHeight: 27, fontFamily: direction.fontFamily },
+    settingsTitle: { color: colors.text, fontSize: 22, fontWeight: "800", fontFamily: direction.fontFamily, lineHeight: 22 * direction.lineHeightMultiplier, textAlign: direction.textAlign, writingDirection: direction.writingDirection },
+    settingsBody: { color: colors.muted, fontSize: 15, lineHeight: 27, fontFamily: direction.fontFamily, textAlign: direction.textAlign, writingDirection: direction.writingDirection },
     closeButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: colors.accentSoft },
     closeGlyph: { color: colors.accent, fontSize: 24 },
     sampleButton: { minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.accent },
-    sampleButtonText: { color: colors.background, fontSize: 15, fontWeight: "800", fontFamily: direction.fontFamily },
-    loadedText: { color: colors.accent, fontSize: 14, fontWeight: "700", textAlign: direction.textAlign, fontFamily: direction.fontFamily },
+    sampleButtonText: { color: colors.background, fontSize: 15, fontWeight: "800", fontFamily: direction.fontFamily, lineHeight: 15 * direction.lineHeightMultiplier },
+    loadedText: { color: colors.accent, fontSize: 14, fontWeight: "700", textAlign: direction.textAlign, fontFamily: direction.fontFamily, lineHeight: 14 * direction.lineHeightMultiplier },
   });
 }
 

@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -29,6 +28,7 @@ import Animated, {
 import { t } from "../i18n/strings";
 import { useDirection } from "../hooks/useDirection";
 import { useTheme } from "../theme";
+import SkeletonBlock from "../components/SkeletonBlock";
 import PressableScale from "../components/PressableScale";
 
 const utilities = ["electricity", "gas", "water"];
@@ -36,7 +36,7 @@ const filters = ["all", ...utilities];
 const durationChoices = [15, 30, 60, 90, 120];
 const utilityGlyphs = { electricity: "ϟ", gas: "◉", water: "≈" };
 
-export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "en" }) {
+export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "en", loading = false }) {
   const { colors, spacing, radius, typography, shadow } = useTheme();
   const direction = useDirection(language);
   const reduceMotion = useReducedMotion();
@@ -64,13 +64,14 @@ export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "e
     if (!filterWidth) return;
     const selectedIndex = filters.indexOf(filter);
     const visualIndex = direction.rtl ? filters.length - 1 - selectedIndex : selectedIndex;
+    const destination = visualIndex * ((filterWidth - 8) / filters.length);
     filterPosition.value = reduceMotion
-      ? visualIndex * (filterWidth / filters.length)
-      : withSpring(visualIndex * (filterWidth / filters.length), { damping: 20, stiffness: 180 });
+      ? destination
+      : withSpring(destination, { damping: 20, stiffness: 180 });
   }, [direction.rtl, filter, filterPosition, filterWidth, reduceMotion]);
 
   const highlightStyle = useAnimatedStyle(() => ({
-    width: filterWidth ? filterWidth / filters.length : 0,
+    width: filterWidth ? (filterWidth - 8) / filters.length : 0,
     transform: [{ translateX: filterPosition.value }],
   }));
   const searchStyle = useAnimatedStyle(() => ({
@@ -140,14 +141,6 @@ export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "e
             <Text style={styles.countLabel}>{t("tasks.count", language)}</Text>
           </View>
         </View>
-        <PressableScale
-          accessibilityLabel={t("tasks.add", language)}
-          onPress={openAdd}
-          style={styles.headerAdd}
-        >
-          <Text style={styles.addGlyph}>+</Text>
-          <Text style={styles.headerAddText}>{t("tasks.add", language)}</Text>
-        </PressableScale>
       </View>
 
       <Animated.View style={[styles.searchWrap, searchStyle]}>
@@ -209,7 +202,7 @@ export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "e
           filteredTasks.length === 0 && styles.listEmptyContent,
           { paddingBottom: 112 },
         ]}
-        data={filteredTasks}
+        data={loading ? [] : filteredTasks}
         initialNumToRender={12}
         keyExtractor={(task) => String(task.id)}
         itemLayoutAnimation={reduceMotion ? undefined : LinearTransition.springify().damping(22)}
@@ -220,7 +213,10 @@ export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "e
         showsVerticalScrollIndicator={false}
         windowSize={9}
         ListEmptyComponent={
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(320)} style={styles.emptyState}>
+          loading ? (
+            <TaskSkeleton styles={styles} language={language} />
+          ) : (
+            <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(320)} style={styles.emptyState}>
             <View style={styles.emptyIcon}>
               <Text style={styles.emptyGlyph}>✦</Text>
             </View>
@@ -228,7 +224,8 @@ export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "e
               {tasks.length === 0 ? t("tasks.emptyTitle", language) : t("tasks.noResults", language)}
             </Text>
             {tasks.length === 0 ? <Text style={styles.emptyBody}>{t("tasks.emptyBody", language)}</Text> : null}
-          </Animated.View>
+            </Animated.View>
+          )
         }
       />
 
@@ -252,6 +249,25 @@ export function TasksScreen({ tasks = [], onAdd, onEdit, onDelete, language = "e
         onClose={() => setSheetVisible(false)}
         onSubmit={submitTask}
       />
+    </View>
+  );
+}
+
+function TaskSkeleton({ styles, language }) {
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel={t("common.loading", language)} style={styles.skeletonList}>
+      {[0, 1, 2].map((item) => (
+        <View key={item} style={styles.skeletonCard}>
+          <View style={styles.skeletonTop}>
+            <SkeletonBlock style={styles.skeletonTitle} />
+            <SkeletonBlock style={styles.skeletonDuration} />
+          </View>
+          <View style={styles.skeletonBadges}>
+            <SkeletonBlock style={styles.skeletonBadge} />
+            <SkeletonBlock style={styles.skeletonBadgeShort} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -280,7 +296,7 @@ const TaskRow = memo(function TaskRow({
     })
     .onEnd((event) => {
       const shouldDelete = event.translationX * direction.swipeSign < -96;
-      swipeX.value = withSpring(0, { damping: 18, stiffness: 210 });
+      swipeX.value = reduceMotion ? withTiming(0, { duration: 0 }) : withSpring(0, { damping: 18, stiffness: 210 });
       if (shouldDelete) runOnJS(onDelete)();
     });
 
@@ -316,7 +332,15 @@ const TaskRow = memo(function TaskRow({
                   if (!utilityColor) return null;
                   return (
                     <View key={utility} style={[styles.utilityBadge, { backgroundColor: utilityColor.tint }]}>
-                      <Text style={[styles.utilityGlyph, { color: utilityColor.color }]}>
+                      <Text
+                        style={[
+                          styles.utilityGlyph,
+                          {
+                            color: utilityColor.color,
+                            transform: direction.rtl && utility === "electricity" ? [{ scaleX: -1 }] : undefined,
+                          },
+                        ]}
+                      >
                         {utilityGlyphs[utility]}
                       </Text>
                       <Text style={[styles.utilityText, { color: utilityColor.color }]}>
@@ -378,7 +402,9 @@ function TaskSheet({ visible, task, language, colors, styles, direction, reduceM
     })
     .onEnd((event) => {
       if (event.translationY > 130) runOnJS(closeSheet)();
-      else sheetY.value = withSpring(0, { damping: 22, stiffness: 210 });
+      else {
+        sheetY.value = reduceMotion ? withTiming(0, { duration: 0 }) : withSpring(0, { damping: 22, stiffness: 210 });
+      }
     });
 
   const toggleNeed = (utility) => {
@@ -392,7 +418,7 @@ function TaskSheet({ visible, task, language, colors, styles, direction, reduceM
     if (!name.trim()) nextErrors.name = t("tasks.nameRequired", language);
     if (duration < 5) nextErrors.duration = t("tasks.durationRequired", language);
     if (!needs.length) nextErrors.needs = t("tasks.needsRequired", language);
-    const normalizedPlannedAt = plannedAt.trim().replace("T", " ");
+    const normalizedPlannedAt = plannedAt.trim().replace(" ", "T");
     if (normalizedPlannedAt && !isValidPlannedAt(normalizedPlannedAt)) {
       nextErrors.plannedAt = t("tasks.plannedAtInvalid", language);
     }
@@ -409,13 +435,18 @@ function TaskSheet({ visible, task, language, colors, styles, direction, reduceM
   return (
     <Modal animationType="none" onRequestClose={closeSheet} statusBarTranslucent transparent visible={visible}>
       <View style={styles.modalRoot}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("tasks.cancel", language)} onPress={closeSheet} style={styles.backdrop} />
-        <GestureDetector gesture={drag}>
-          <Animated.View style={[styles.sheet, { paddingBottom: Math.max(20, insets.bottom) }, sheetStyle]}>
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.sheetKeyboard}>
+        <PressableScale
+          accessibilityLabel={t("tasks.cancel", language)}
+          onPress={closeSheet}
+          style={styles.backdrop}
+        />
+        <Animated.View style={[styles.sheet, { paddingBottom: Math.max(20, insets.bottom) }, sheetStyle]}>
+          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.sheetKeyboard}>
+            <GestureDetector gesture={drag}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandle} />
               </View>
+            </GestureDetector>
               <View style={[styles.sheetHeader, { flexDirection: direction.rowDirection }]}>
                 <Text style={styles.sheetTitle}>{t(task ? "tasks.edit" : "tasks.add", language)}</Text>
                 <PressableScale accessibilityLabel={t("tasks.cancel", language)} onPress={closeSheet} style={styles.sheetClose}>
@@ -498,7 +529,17 @@ function TaskSheet({ visible, task, language, colors, styles, direction, reduceM
                           selected && { borderColor: utilityColor.color, backgroundColor: utilityColor.tint },
                         ]}
                       >
-                        <Text style={[styles.tileGlyph, { color: utilityColor.color }]}>{utilityGlyphs[utility]}</Text>
+                        <Text
+                          style={[
+                            styles.tileGlyph,
+                            {
+                              color: utilityColor.color,
+                              transform: direction.rtl && utility === "electricity" ? [{ scaleX: -1 }] : undefined,
+                            },
+                          ]}
+                        >
+                          {utilityGlyphs[utility]}
+                        </Text>
                         <Text style={[styles.tileText, selected && { color: utilityColor.color }]}>
                           {t(`utilities.${utility}`, language)}
                         </Text>
@@ -527,9 +568,8 @@ function TaskSheet({ visible, task, language, colors, styles, direction, reduceM
                   <Text style={styles.saveButtonText}>{t("tasks.save", language)}</Text>
                 </PressableScale>
               </ScrollView>
-            </KeyboardAvoidingView>
-          </Animated.View>
-        </GestureDetector>
+          </KeyboardAvoidingView>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -561,7 +601,7 @@ function formatDuration(minutes, language) {
 }
 
 function isValidPlannedAt(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) return false;
   const [, year, month, day, hour, minute] = match.map(Number);
   const date = new Date(year, month - 1, day, hour, minute);
@@ -597,19 +637,6 @@ function createStyles(colors, spacing, radius, typography, shadow, direction) {
     countRow: { flexDirection: direction.rowDirection, alignItems: "baseline", gap: spacing.sm },
     count: { color: colors.text, fontSize: typography.title + 8, fontWeight: "800" },
     countLabel: { color: colors.muted, fontSize: typography.body, fontFamily: direction.fontFamily, writingDirection: direction.writingDirection },
-    headerAdd: {
-      minHeight: 46,
-      minWidth: 46,
-      flexDirection: direction.rowDirection,
-      alignItems: "center",
-      justifyContent: "center",
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.pill,
-      backgroundColor: colors.accentSoft,
-    },
-    addGlyph: { color: colors.accent, fontSize: 22, fontWeight: "600" },
-    headerAddText: { color: colors.accent, fontSize: typography.small, fontWeight: "700", fontFamily: direction.fontFamily },
     searchWrap: {
       minHeight: 54,
       flexDirection: direction.rowDirection,
@@ -659,6 +686,14 @@ function createStyles(colors, spacing, radius, typography, shadow, direction) {
     filterTextActive: { color: colors.accent },
     listContent: { paddingHorizontal: spacing.xl, gap: spacing.md },
     listEmptyContent: { flexGrow: 1, justifyContent: "center" },
+    skeletonList: { gap: spacing.md },
+    skeletonCard: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+    skeletonTop: { flexDirection: direction.rowDirection, alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+    skeletonTitle: { height: 18, flex: 1, borderRadius: radius.sm },
+    skeletonDuration: { width: 58, height: 24, borderRadius: radius.pill },
+    skeletonBadges: { flexDirection: direction.rowDirection, gap: spacing.sm },
+    skeletonBadge: { width: 104, height: 24, borderRadius: radius.pill },
+    skeletonBadgeShort: { width: 76, height: 24, borderRadius: radius.pill },
     rowContainer: { overflow: "hidden", borderRadius: radius.lg },
     swipeDeleteBackground: {
       position: "absolute",

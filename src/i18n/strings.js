@@ -27,7 +27,7 @@ const strings = {
     "tasks.nameRequired": "Enter a task name.",
     "tasks.durationRequired": "Duration must be at least 5 minutes.",
     "tasks.plannedAt": "Planned time (optional)",
-    "tasks.plannedAtPlaceholder": "YYYY-MM-DD HH:mm",
+    "tasks.plannedAtPlaceholder": "YYYY-MM-DDTHH:mm",
     "tasks.plannedAtInvalid": "Use the date and time format shown.",
     "tasks.filterAll": "All",
     "tasks.emptyTitle": "Your task list is clear",
@@ -77,6 +77,7 @@ const strings = {
     "language.ur": "اردو",
     "common.confirm": "Confirm",
     "common.back": "Back",
+    "common.loading": "Loading",
   },
   ur: {
     "app.tasks": "گھریلو کام",
@@ -106,7 +107,7 @@ const strings = {
     "tasks.nameRequired": "کام کا نام درج کریں۔",
     "tasks.durationRequired": "دورانیہ کم از کم ۵ منٹ ہونا چاہیے۔",
     "tasks.plannedAt": "مقررہ وقت (اختیاری)",
-    "tasks.plannedAtPlaceholder": "YYYY-MM-DD HH:mm",
+    "tasks.plannedAtPlaceholder": "YYYY-MM-DDTHH:mm",
     "tasks.plannedAtInvalid": "دکھائے گئے تاریخ اور وقت کے انداز میں لکھیں۔",
     "tasks.filterAll": "سب",
     "tasks.emptyTitle": "آپ کی کاموں کی فہرست خالی ہے",
@@ -156,6 +157,7 @@ const strings = {
     "language.ur": "اردو",
     "common.confirm": "تصدیق",
     "common.back": "واپس",
+    "common.loading": "لوڈ ہو رہا ہے",
   },
 };
 
