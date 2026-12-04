@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert } from 'react-native';
-import { signInUser, registerUser } from '../data/firebase.js';
+import { firebaseReady, signInUser, registerUser } from '../data/firebase.js';
 import { t } from '../i18n/strings.js';
 import { ActionButton, Field, Heading, Page, Card } from './components.js';
 
@@ -23,7 +23,7 @@ export default function LoginScreen({ onSignedIn }) {
       <Field label={t('Password')} value={password} onChangeText={setPassword} secureTextEntry placeholder={t('At least 6 characters')} />
       <ActionButton title={busy ? t('Loading') : t(creating ? 'Create account' : 'Sign in')} onPress={submit} disabled={busy} />
       <ActionButton secondary title={t(creating ? 'I already have an account' : 'Create account')} onPress={() => setCreating(!creating)} />
-      <Heading subtitle={t('Before Firebase is configured, this is a local demo account.')}>{t('Demo mode')}</Heading>
+      {!firebaseReady && <Heading subtitle={t('Before Firebase is configured, this is a local demo account.')}>{t('Demo mode')}</Heading>}
     </Card>
   </Page>;
 }
