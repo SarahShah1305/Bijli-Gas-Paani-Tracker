@@ -4,18 +4,18 @@ import { colors } from '../theme/colors.js';
 import { t } from '../i18n/strings.js';
 
 export function Page({ children, scroll = true, keyboardDismissMode = 'none', keyboardShouldPersistTaps = 'always' }) {
-  const content = <View style={{ padding: 18, gap: 14 }}>{children}</View>;
+  const content = <View style={{ padding: 20, gap: 20 }}>{children}</View>;
   return scroll
     ? <ScrollView keyboardDismissMode={keyboardDismissMode} keyboardShouldPersistTaps={keyboardShouldPersistTaps} style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 36 }}>{content}</ScrollView>
     : <View style={{ flex: 1, backgroundColor: colors.background }}>{content}</View>;
 }
 
 export function Heading({ children, subtitle }) {
-  return <View style={{ gap: 5 }}><Text style={{ color: colors.ink, fontSize: 28, fontWeight: '700' }}>{children}</Text>{subtitle ? <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 22 }}>{subtitle}</Text> : null}</View>;
+  return <View style={{ gap: 10 }}><Text style={{ color: colors.ink, fontSize: 28, lineHeight: 36, fontWeight: '700' }}>{children}</Text>{subtitle ? <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 25 }}>{subtitle}</Text> : null}</View>;
 }
 
 export function Card({ children, style }) {
-  return <View style={[{ backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.border }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: colors.surface, borderRadius: 22, padding: 18, gap: 16, borderWidth: 1, borderColor: colors.border }, style]}>{children}</View>;
 }
 
 export function UtilityMascot({ utility, size = 64 }) {
@@ -53,13 +53,13 @@ export function AppTabIcon({ name, color, size = 24 }) {
 }
 
 export function ActionButton({ title, onPress, secondary = false, disabled = false, onLongPress }) {
-  return <Pressable disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={{ minHeight: 52, borderRadius: 16, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, backgroundColor: secondary ? '#F0EDFA' : colors.primary, opacity: disabled ? 0.55 : 1 }}>
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={{ minHeight: 54, borderRadius: 17, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, backgroundColor: secondary ? colors.secondarySoft : colors.primary, opacity: disabled ? 0.55 : 1 }}>
     <Text style={{ color: secondary ? colors.ink : '#FFFFFF', fontWeight: '600' }}>{title}</Text>
   </Pressable>;
 }
 
 export function Field({ label, value, onChangeText, placeholder, keyboardType = 'default', multiline = false, secureTextEntry = false, returnKeyType, blurOnSubmit, onSubmitEditing }) {
-  return <View style={{ gap: 6 }}><Text style={{ color: colors.ink, fontWeight: '600' }}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} keyboardType={keyboardType} multiline={multiline} secureTextEntry={secureTextEntry} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} onSubmitEditing={onSubmitEditing} autoCapitalize="none" style={{ backgroundColor: '#FFFFFF', borderColor: colors.border, borderWidth: 1, borderRadius: 10, padding: 12, minHeight: multiline ? 90 : 46, color: colors.ink, textAlignVertical: multiline ? 'top' : 'center' }} /></View>;
+  return <View style={{ gap: 9 }}><Text style={{ color: colors.ink, fontWeight: '600' }}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} keyboardType={keyboardType} multiline={multiline} secureTextEntry={secureTextEntry} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} onSubmitEditing={onSubmitEditing} autoCapitalize="none" style={{ backgroundColor: '#FFFFFF', borderColor: colors.border, borderWidth: 1, borderRadius: 13, padding: 13, minHeight: multiline ? 90 : 50, color: colors.ink, textAlignVertical: multiline ? 'top' : 'center' }} /></View>;
 }
 
 export function Label({ children, color = colors.ink, style }) {
