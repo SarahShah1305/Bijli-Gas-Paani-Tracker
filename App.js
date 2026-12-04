@@ -1,33 +1,59 @@
 import React, { useMemo, useState } from "react";
 import {
-  Pressable,
-  SafeAreaView,
-  ScrollView,
+  ActivityIndicator,
+  Modal,
   StatusBar,
   StyleSheet,
   Text,
-  useColorScheme,
   View,
 } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFonts } from "expo-font";
+import { NotoNastaliqUrdu_400Regular } from "@expo-google-fonts/noto-nastaliq-urdu";
+import PressableScale from "./src/components/PressableScale";
 import { loadSampleData } from "./harness/sampleData";
+import { useDirection } from "./src/hooks/useDirection";
 import { t } from "./src/i18n/strings";
+import { TasksScreen } from "./src/screens/TasksScreen";
+import { useTheme } from "./src/theme";
 
-const palette = {
-  light: { background: "#F5F3EE", card: "#FFFFFF", text: "#19252D", muted: "#687780", accent: "#226C72" },
-  dark: { background: "#0D1724", card: "#172434", text: "#EFF5F8", muted: "#A6B4C0", accent: "#72D4CD" },
-};
+const tabs = ["tasks", "insights"];
 
 export default function App() {
-  const isDark = useColorScheme() === "dark";
-  const colors = palette[isDark ? "dark" : "light"];
+  return (
+    <SafeAreaProvider>
+      <GestureHandlerRootView style={appStyles.gestureRoot}>
+        <AppContent />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
+  );
+}
+
+function AppContent() {
+  const [fontsLoaded, fontError] = useFonts({ NotoNastaliqUrdu_400Regular });
+  const { colors, mode } = useTheme();
   const [language, setLanguage] = useState("en");
   const [tab, setTab] = useState("tasks");
   const [tasks, setTasks] = useState([]);
   const [schedules, setSchedules] = useState([]);
-  const [notice, setNotice] = useState("");
+  const [settingsVisible, setSettingsVisible] = useState(false);
+  const [sampleLoaded, setSampleLoaded] = useState(false);
+  const insets = useSafeAreaInsets();
+  const direction = useDirection(language);
+  const styles = useMemo(() => createAppStyles(colors, direction), [colors, direction.rtl]);
 
-  const direction = language === "ur" ? "rtl" : "ltr";
-  const styles = useMemo(() => makeStyles(colors, direction), [colors, direction]);
+  if (fontError) throw fontError;
+  if (!fontsLoaded) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+        <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} size="large" />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const onAdd = (task) => setTasks((current) => [...current, task]);
   const onEdit = (id, patch) =>
@@ -38,114 +64,182 @@ export default function App() {
     const sampleData = loadSampleData();
     setTasks(sampleData.tasks);
     setSchedules(sampleData.schedules);
-    setNotice(t("settings.sampleLoaded", language));
+    setSampleLoaded(true);
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
-      <View style={styles.header}>
-        <Text style={styles.title}>
-          {tab === "tasks" ? (language === "ur" ? "گھریلو کام" : "Tasks") : language === "ur" ? "جائزہ" : "Insights"}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={language === "ur" ? "زبان تبدیل کریں" : "Change language"}
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+      <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
+      <View style={[styles.topActions, { flexDirection: direction.rowDirection }]}>
+        <PressableScale
+          accessibilityLabel={t("app.changeLanguage", language)}
           onPress={() => setLanguage((current) => (current === "en" ? "ur" : "en"))}
-          style={styles.languageButton}
+          style={styles.actionButton}
         >
-          <Text style={styles.languageText}>{language === "en" ? "اردو" : "EN"}</Text>
-        </Pressable>
+          <Text style={styles.actionText}>{language === "en" ? t("language.ur", language) : "EN"}</Text>
+        </PressableScale>
+        <PressableScale
+          accessibilityLabel={t("app.settings", language)}
+          onPress={() => setSettingsVisible(true)}
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>{t("app.settings", language)}</Text>
+        </PressableScale>
       </View>
-      {tab === "tasks" ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.metric}>{tasks.length}</Text>
-          <Text style={styles.muted}>{language === "ur" ? "محفوظ کام" : "Saved tasks"}</Text>
-          {tasks.slice(0, 8).map((task) => (
-            <View key={task.id} style={styles.card}>
-              <Text style={styles.body}>{task.name}</Text>
-              <View style={styles.actions}>
-                <Pressable onPress={() => onEdit(task.id, { name: `${task.name} ✓` })} style={styles.smallButton}>
-                  <Text style={styles.smallButtonText}>{language === "ur" ? "ترمیم" : "Edit"}</Text>
-                </Pressable>
-                <Pressable onPress={() => onDelete(task.id)} style={styles.smallButton}>
-                  <Text style={styles.smallButtonText}>{language === "ur" ? "حذف" : "Delete"}</Text>
-                </Pressable>
-              </View>
-            </View>
-          ))}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              onAdd({
-                id: `preview-${Date.now()}`,
-                name: language === "ur" ? "نیا گھریلو کام" : "New household task",
-                durationMinutes: 30,
-                needs: ["electricity"],
-                plannedAt: null,
-              })
-            }
-            style={styles.primaryButton}
-          >
-            <Text style={styles.primaryText}>{language === "ur" ? "کام شامل کریں" : "Add task"}</Text>
-          </Pressable>
-        </ScrollView>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.card}>
-            <Text style={styles.metric}>{schedules.length}</Text>
-            <Text style={styles.muted}>{language === "ur" ? "لوڈ کیے گئے شیڈول" : "Loaded schedules"}</Text>
-          </View>
-          <Pressable accessibilityRole="button" onPress={loadSamples} style={styles.primaryButton}>
-            <Text style={styles.primaryText}>{t("settings.sampleData", language)}</Text>
-          </Pressable>
-          {notice ? <Text style={styles.muted}>{notice}</Text> : null}
-        </ScrollView>
-      )}
-      <View style={styles.tabBar}>
-        {["tasks", "insights"].map((item) => (
-          <Pressable
+
+      <View style={styles.content}>
+        {tab === "tasks" ? (
+          <TasksScreen
+            tasks={tasks}
+            onAdd={onAdd}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            language={language}
+          />
+        ) : (
+          <PreviewInsights schedules={schedules} language={language} styles={styles} />
+        )}
+      </View>
+
+      <View style={[styles.tabBar, { marginBottom: Math.max(insets.bottom, 8) }]}>
+        {tabs.map((item) => (
+          <PressableScale
             key={item}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === item }}
             onPress={() => setTab(item)}
-            style={[styles.tab, tab === item && styles.activeTab]}
+            style={[styles.tabButton, tab === item && styles.tabButtonSelected]}
           >
-            <Text style={[styles.tabText, tab === item && styles.activeTabText]}>
-              {item === "tasks" ? (language === "ur" ? "کام" : "Tasks") : language === "ur" ? "جائزہ" : "Insights"}
+            <Text style={[styles.tabText, tab === item && styles.tabTextSelected]}>
+              {t(`app.${item}`, language)}
             </Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
+
+      <SettingsModal
+        visible={settingsVisible}
+        sampleLoaded={sampleLoaded}
+        language={language}
+        styles={styles}
+        onClose={() => setSettingsVisible(false)}
+        onLoadSamples={loadSamples}
+      />
     </SafeAreaView>
   );
 }
 
-function makeStyles(colors, direction) {
+function PreviewInsights({ schedules, language, styles }) {
+  return (
+    <View style={styles.previewInsights}>
+      <Text style={styles.previewTitle}>{t("insights.title", language)}</Text>
+      <Text style={styles.previewBody}>
+        {schedules.length
+          ? `${schedules.length} · ${t("insights.timeline", language)}`
+          : t("insights.emptyBody", language)}
+      </Text>
+    </View>
+  );
+}
+
+function SettingsModal({ visible, sampleLoaded, language, styles, onClose, onLoadSamples }) {
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+      <View style={styles.modalRoot}>
+        <PressableScale
+          accessibilityLabel={t("settings.close", language)}
+          onPress={onClose}
+          style={styles.modalScrim}
+        />
+        <View style={styles.settingsCard}>
+          <View style={styles.settingsHeader}>
+            <Text style={styles.settingsTitle}>{t("settings.title", language)}</Text>
+            <PressableScale
+              accessibilityLabel={t("settings.close", language)}
+              onPress={onClose}
+              style={styles.closeButton}
+            >
+              <Text style={styles.closeGlyph}>×</Text>
+            </PressableScale>
+          </View>
+          <Text style={styles.settingsBody}>{t("settings.sampleDescription", language)}</Text>
+          <PressableScale
+            accessibilityLabel={t("settings.sampleData", language)}
+            onPress={onLoadSamples}
+            style={styles.sampleButton}
+          >
+            <Text style={styles.sampleButtonText}>{t("settings.sampleData", language)}</Text>
+          </PressableScale>
+          {sampleLoaded ? <Text style={styles.loadedText}>{t("settings.sampleLoaded", language)}</Text> : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function createAppStyles(colors, direction) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
-    header: { flexDirection: direction === "rtl" ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12 },
-    title: { color: colors.text, fontSize: 28, fontWeight: "700" },
-    languageButton: { minWidth: 48, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 18, backgroundColor: colors.card, paddingHorizontal: 12 },
-    languageText: { color: colors.accent, fontWeight: "700" },
-    content: { padding: 20, paddingBottom: 32, gap: 14 },
-    metric: { color: colors.text, fontSize: 40, fontWeight: "800" },
-    muted: { color: colors.muted, fontSize: 16, textAlign: direction === "rtl" ? "right" : "left" },
-    card: { backgroundColor: colors.card, borderRadius: 20, padding: 18, gap: 8 },
-    body: { color: colors.text, fontSize: 17, textAlign: direction === "rtl" ? "right" : "left" },
-    actions: { flexDirection: direction === "rtl" ? "row-reverse" : "row", gap: 8 },
-    smallButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.background },
-    smallButtonText: { color: colors.accent, fontWeight: "600" },
-    primaryButton: { minHeight: 52, borderRadius: 18, justifyContent: "center", alignItems: "center", backgroundColor: colors.accent, paddingHorizontal: 16 },
-    primaryText: { color: isLightText(colors.accent) ? "#FFFFFF" : "#10222A", fontSize: 16, fontWeight: "700" },
-    tabBar: { flexDirection: direction === "rtl" ? "row-reverse" : "row", marginHorizontal: 20, marginBottom: 12, padding: 6, borderRadius: 22, backgroundColor: colors.card },
-    tab: { flex: 1, minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: 16 },
-    activeTab: { backgroundColor: colors.background },
-    tabText: { color: colors.muted, fontWeight: "600" },
-    activeTabText: { color: colors.accent },
+    loading: { flex: 1, alignItems: "center", justifyContent: "center" },
+    topActions: {
+      minHeight: 48,
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      gap: 12,
+    },
+    actionButton: {
+      minHeight: 44,
+      minWidth: 48,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      backgroundColor: colors.card,
+    },
+    actionText: { color: colors.accent, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily },
+    content: { flex: 1 },
+    tabBar: {
+      flexDirection: direction.rowDirection,
+      marginHorizontal: 20,
+      marginTop: 8,
+      padding: 6,
+      borderRadius: 24,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      shadowColor: colors.shadow,
+      shadowOpacity: 0.16,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 7 },
+      elevation: 10,
+    },
+    tabButton: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 18 },
+    tabButtonSelected: { backgroundColor: colors.accentSoft },
+    tabText: { color: colors.muted, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily },
+    tabTextSelected: { color: colors.accent },
+    previewInsights: { flex: 1, justifyContent: "center", paddingHorizontal: 28, gap: 14 },
+    previewTitle: { color: colors.text, fontSize: 28, fontWeight: "800", fontFamily: direction.fontFamily },
+    previewBody: { color: colors.muted, fontSize: 16, lineHeight: 26, fontFamily: direction.fontFamily },
+    modalRoot: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: colors.scrim },
+    modalScrim: { ...StyleSheet.absoluteFillObject },
+    settingsCard: {
+      padding: 22,
+      gap: 16,
+      borderRadius: 28,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    settingsHeader: { flexDirection: direction.rowDirection, alignItems: "center", justifyContent: "space-between" },
+    settingsTitle: { color: colors.text, fontSize: 22, fontWeight: "800", fontFamily: direction.fontFamily },
+    settingsBody: { color: colors.muted, fontSize: 15, lineHeight: 27, fontFamily: direction.fontFamily },
+    closeButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: colors.accentSoft },
+    closeGlyph: { color: colors.accent, fontSize: 24 },
+    sampleButton: { minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.accent },
+    sampleButtonText: { color: colors.background, fontSize: 15, fontWeight: "800", fontFamily: direction.fontFamily },
+    loadedText: { color: colors.accent, fontSize: 14, fontWeight: "700", textAlign: direction.textAlign, fontFamily: direction.fontFamily },
   });
 }
 
-function isLightText(color) {
-  return color === palette.light.accent;
-}
+const appStyles = StyleSheet.create({ gestureRoot: { flex: 1 } });
