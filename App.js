@@ -9,8 +9,8 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import { mockSchedules } from "./src/data/mockSchedules";
-import { mockTasks } from "./src/data/mockTasks";
+import { loadSampleData } from "./harness/sampleData";
+import { t } from "./src/i18n/strings";
 
 const palette = {
   light: { background: "#F5F3EE", card: "#FFFFFF", text: "#19252D", muted: "#687780", accent: "#226C72" },
@@ -35,9 +35,10 @@ export default function App() {
   const onDelete = (id) => setTasks((current) => current.filter((task) => task.id !== id));
 
   const loadSamples = () => {
-    setTasks(mockTasks.map((task) => ({ ...task, needs: [...task.needs] })));
-    setSchedules(mockSchedules.map((schedule) => ({ ...schedule, days: [...schedule.days] })));
-    setNotice(language === "ur" ? "نمونہ ڈیٹا لوڈ ہوگیا" : "Sample data loaded");
+    const sampleData = loadSampleData();
+    setTasks(sampleData.tasks);
+    setSchedules(sampleData.schedules);
+    setNotice(t("settings.sampleLoaded", language));
   };
 
   return (
@@ -96,7 +97,7 @@ export default function App() {
             <Text style={styles.muted}>{language === "ur" ? "لوڈ کیے گئے شیڈول" : "Loaded schedules"}</Text>
           </View>
           <Pressable accessibilityRole="button" onPress={loadSamples} style={styles.primaryButton}>
-            <Text style={styles.primaryText}>{language === "ur" ? "نمونہ ڈیٹا لوڈ کریں" : "Load sample data"}</Text>
+            <Text style={styles.primaryText}>{t("settings.sampleData", language)}</Text>
           </Pressable>
           {notice ? <Text style={styles.muted}>{notice}</Text> : null}
         </ScrollView>
