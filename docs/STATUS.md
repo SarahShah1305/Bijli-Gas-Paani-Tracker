@@ -8,6 +8,7 @@ This status covers the local checkout at work/bijli-gas-pani-tracker on branch i
 - Core Person 1 flows include sign-in, onboarding, schedule entry, dashboard, routine entry, planner, settings, and provider access. Browser feedback and confirmation now work in the Person 1 screens rather than relying on native-only alerts.
 - Onboarding offers a one-time GPS lookup and a manual-area choice. GPS coordinates, accuracy, and the editable area label are included in the signed-in user's profile. GPS is requested only after tapping the location button; this is not background tracking.
 - Firestore rules in firestore.rules now allow an optional validated location object while keeping profile reads and writes owner-only. firebase.json points Firebase CLI at that rules file.
+- The complete 200-line Firestore rules file was published in the Firebase Console for project `bijli-gas-paani-tracker`; Firebase showed a new published version and cleared the unpublished-changes banner.
 - The app theme now uses a warm background, soft yellow electricity, coral gas, clear blue water, pink accents, and more space between headings, descriptions, cards, and fields.
 - Expo web export completed successfully after the changes:
 
@@ -29,8 +30,7 @@ This status covers the local checkout at work/bijli-gas-pani-tracker on branch i
 ## Done but not verified
 
 - The GPS permission prompt, location accuracy, reverse geocoding, and coordinate save have not been tried on a real iPhone, Expo Go, or a browser with location access enabled.
-- Firebase Authentication, profile writes, schedule/task writes, provider updates, and the new location profile field have not been verified against the live Firebase project.
-- The updated Firestore rules have not been published. Firebase CLI login is unavailable in this computer session, so GPS profile writes will be rejected by the old live rules until a project owner publishes the new file.
+- Firebase Authentication, profile writes, schedule/task writes, provider updates, and the new location profile field have not been verified against the live Firebase project after rules publication.
 - The production website was deployed to https://bijli-gas-pani-tracker.vercel.app. The deployment reached READY and the public URL returned HTTP 200. Website buttons have not been clicked through in the browser during this update.
 - Company onboarding and area matching need a real authorized company account and a reviewed provider application.
 - Gemini was not tested with a real API key. The public website build deliberately omits the Gemini key; the chat needs a protected server endpoint before a real key is used in production.
@@ -38,7 +38,7 @@ This status covers the local checkout at work/bijli-gas-pani-tracker on branch i
 
 ## Not done
 
-- Firestore rule publication, live Firebase integration checks, and GPS capture on a real phone remain outstanding.
+- Live Firebase integration checks and GPS capture on a real phone remain outstanding.
 - No continuous or background location tracking is implemented.
 - GPS can fill the area's display name on iOS and Android. On web, the user may need to type or correct the area label because Expo's reverse-geocoding API is not supported in web browsers.
 - Provider updates still match the saved area name exactly. GPS does not automatically map a point to a utility-company territory.
@@ -47,12 +47,11 @@ This status covers the local checkout at work/bijli-gas-pani-tracker on branch i
 
 ## Needs human action
 
-1. **Publish the Firestore rules:** in Firebase Console, open Build → Firestore Database → Rules, replace the editor with the complete local file work/bijli-gas-pani-tracker/firestore.rules, and click Publish. This keeps user records private and permits a validated location object on the signed-in user's own profile. Do not switch Firestore to test mode.
-2. **Confirm Firebase setup:** verify Email/Password is enabled under Authentication → Sign-in method and the app's Web configuration values are present in the ignored .env file. Do not share or commit API keys.
-3. **Try location on iPhone:** start Expo from the project folder, scan its QR code in Expo Go, sign in, tap Use my current location, and allow location while using the app. Review the area label before continuing; utility updates match the text label. The app does not need Always/background location access.
-4. **Set up Gemini:** create or rotate the key in Google AI Studio and configure EXPO_PUBLIC_GEMINI_API_KEY and EXPO_PUBLIC_GEMINI_MODEL locally. Do not put a real key in the public Vercel build; a server endpoint is needed to protect it.
-5. **Check closed-app notifications on a real iPhone:** allow notifications, schedule the test reminder from Settings, close Expo Go, and wait 10 seconds. Record the iPhone/iOS version and result.
-6. **Check battery settings if testing Android:** open Settings → Apps → Bijli Gas Pani Tracker → Battery, allow unrestricted/background activity if available, and repeat the closed-app reminder check. iPhone has no equivalent per-app unrestricted battery setting.
+1. **Confirm Firebase setup:** verify Email/Password is enabled under Authentication → Sign-in method and the app's Web configuration values are present in the ignored .env file. Do not share or commit API keys.
+2. **Try location on iPhone:** start Expo from the project folder, scan its QR code in Expo Go, sign in, tap Use my current location, and allow location while using the app. Review the area label before continuing; utility updates match the text label. The app does not need Always/background location access.
+3. **Set up Gemini:** create or rotate the key in Google AI Studio and configure EXPO_PUBLIC_GEMINI_API_KEY and EXPO_PUBLIC_GEMINI_MODEL locally. Do not put a real key in the public Vercel build; a server endpoint is needed to protect it.
+4. **Check closed-app notifications on a real iPhone:** allow notifications, schedule the test reminder from Settings, close Expo Go, and wait 10 seconds. Record the iPhone/iOS version and result.
+5. **Check battery settings if testing Android:** open Settings → Apps → Bijli Gas Pani Tracker → Battery, allow unrestricted/background activity if available, and repeat the closed-app reminder check. iPhone has no equivalent per-app unrestricted battery setting.
 
 ## Known risks
 
