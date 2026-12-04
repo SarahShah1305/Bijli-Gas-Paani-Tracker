@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import mockSchedules from '../data/mockSchedules.js';
 import { addSchedule, listSchedules, updateSchedule } from '../data/schedulesRepo.js';
 import { saveProfile } from '../data/profileRepo.js';
@@ -7,6 +7,7 @@ import { scheduleTestReminder } from '../reminders/scheduler.js';
 import { t } from '../i18n/strings.js';
 import { colors } from '../theme/colors.js';
 import { ActionButton, Card, Field, Heading, Page } from './components.js';
+import { showNotice } from '../utils/feedback.js';
 
 const utilities = ['electricity', 'gas', 'water'];
 
@@ -20,12 +21,12 @@ export default function SettingsScreen({ uid, profile, onProfileSaved, onSignOut
   }
   async function save() {
     const minutes = Number(leadMinutes);
-    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) return Alert.alert(t('Check lead time'), t('Enter a whole number from 0 to 1440 minutes.'));
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) return showNotice(t('Check lead time'), t('Enter a whole number from 0 to 1440 minutes.'));
     try {
       const updated = await saveProfile(uid, { settings: { leadMinutes: minutes, enabledUtilities, language } });
       onProfileSaved(updated);
-      Alert.alert(t('Saved'), t('Reminder settings have been updated.'));
-    } catch (error) { Alert.alert(t('Could not save'), error.message); }
+      showNotice(t('Saved'), t('Reminder settings have been updated.'));
+    } catch (error) { showNotice(t('Could not save'), error.message); }
   }
   async function loadDemoData() {
     try {
@@ -36,14 +37,14 @@ export default function SettingsScreen({ uid, profile, onProfileSaved, onSignOut
         else await addSchedule(uid, schedule);
       }
       await onChanged?.();
-      Alert.alert(t('Demo schedules loaded'), t('Example windows are now in your schedule list.'));
-    } catch (error) { Alert.alert(t('Could not load demo data'), error.message); }
+      showNotice(t('Demo schedules loaded'), t('Example windows are now in your schedule list.'));
+    } catch (error) { showNotice(t('Could not load demo data'), error.message); }
   }
   async function testNotification() {
     try {
       const id = await scheduleTestReminder(language);
-      Alert.alert(id ? t('Test reminder scheduled') : t('Notifications are disabled'), id ? t('The test notification is set for 10 seconds from now.') : t('Allow notifications in your phone settings, then try again.'));
-    } catch (error) { Alert.alert(t('Could not schedule test'), error.message); }
+      showNotice(id ? t('Test reminder scheduled') : t('Notifications are disabled'), id ? t('The test notification is set for 10 seconds from now.') : t('Allow notifications in your phone settings, then try again.'));
+    } catch (error) { showNotice(t('Could not schedule test'), error.message); }
   }
 
   return <Page><Heading subtitle={t('Choose when and which outage reminders you receive.')}>{t('Settings')}</Heading>

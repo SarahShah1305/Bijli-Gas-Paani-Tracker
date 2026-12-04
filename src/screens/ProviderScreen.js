@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { colors } from '../theme/colors.js';
 import {
   createProviderUpdate, getProviderAccess, getProviderApplication,
   setProviderUpdateStatus, submitProviderApplication, subscribeProviderCompanyUpdates,
 } from '../data/providerRepo.js';
 import { ActionButton, Card, Field, Heading, Page, UtilityMascot } from './components.js';
+import { showNotice } from '../utils/feedback.js';
 
 const utilities = ['electricity', 'gas', 'water'];
 const label = (value) => value[0].toUpperCase() + value.slice(1);
@@ -55,33 +56,33 @@ export default function ProviderScreen({ uid, profile }) {
 
   async function apply() {
     if (!companyName.trim() || !registrationNumber.trim() || !contactPhone.trim() || !requestedArea.trim()) {
-      return Alert.alert('Complete all fields', 'Add the company name, registration number, official phone, and service area.');
+      return showNotice('Complete all fields', 'Add the company name, registration number, official phone, and service area.');
     }
     setSaving(true);
     try {
       await submitProviderApplication(uid, { companyName, registrationNumber, contactPhone, requestedUtility, requestedArea });
       setApplication({ status: 'pending', companyName: companyName.trim() });
-      Alert.alert('Request sent', 'The project owner must review the company details before publishing is enabled.');
-    } catch (e) { Alert.alert('Could not send request', e.message); }
+      showNotice('Request sent', 'The project owner must review the company details before publishing is enabled.');
+    } catch (e) { showNotice('Could not send request', e.message); }
     finally { setSaving(false); }
   }
 
   async function publish() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
-      return Alert.alert('Check date and times', 'Use YYYY-MM-DD for the date and 24-hour HH:MM times.');
+      return showNotice('Check date and times', 'Use YYYY-MM-DD for the date and 24-hour HH:MM times.');
     }
     setSaving(true);
     try {
       await createProviderUpdate(uid, access, { date, start, end, message });
       setMessage('');
-      Alert.alert('Update published', `People in ${access.area} can now see it.`);
-    } catch (e) { Alert.alert('Could not publish', e.message); }
+      showNotice('Update published', `People in ${access.area} can now see it.`);
+    } catch (e) { showNotice('Could not publish', e.message); }
     finally { setSaving(false); }
   }
 
   async function cancelUpdate(id) {
     try { await setProviderUpdateStatus(id, 'cancelled'); }
-    catch (e) { Alert.alert('Could not cancel update', e.message); }
+    catch (e) { showNotice('Could not cancel update', e.message); }
   }
 
   if (loading) return <Page><Heading>Utility company access</Heading><Text style={{ color: colors.muted }}>Checking your account…</Text></Page>;

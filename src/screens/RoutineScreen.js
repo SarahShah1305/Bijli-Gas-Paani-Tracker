@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, Keyboard, Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, Text, View } from 'react-native';
 import { addTask, deleteTask } from '../data/tasksRepo.js';
 import { colors } from '../theme/colors.js';
 import { ActionButton, Card, Field, Heading, Page, UtilityMascot } from './components.js';
+import { confirmNotice, showNotice } from '../utils/feedback.js';
 
 const utilities = ['electricity', 'gas', 'water'];
 const labels = { electricity: 'Electricity', gas: 'Gas', water: 'Water' };
@@ -20,8 +21,8 @@ export default function RoutineScreen({ uid, tasks = [], onChanged }) {
   async function saveActivity() {
     const cleanName = name.trim();
     const minutes = Number(duration);
-    if (!cleanName) return Alert.alert('Add an activity', 'For example, cooking lunch or doing laundry.');
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return Alert.alert('Check the time', 'Enter how many minutes this activity usually takes.');
+    if (!cleanName) return showNotice('Add an activity', 'For example, cooking lunch or doing laundry.');
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return showNotice('Check the time', 'Enter how many minutes this activity usually takes.');
     setSaving(true);
     try {
       await addTask(uid, { name: cleanName, durationMinutes: minutes, needs, plannedAt: null });
@@ -31,20 +32,16 @@ export default function RoutineScreen({ uid, tasks = [], onChanged }) {
       Keyboard.dismiss();
       await onChanged?.();
     } catch (error) {
-      Alert.alert('Could not save activity', error.message);
+      showNotice('Could not save activity', error.message);
     } finally {
       setSaving(false);
     }
   }
 
-  function confirmDelete(task) {
-    Alert.alert('Remove this activity?', task.name, [
-      { text: 'Keep it', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: async () => {
-        try { await deleteTask(uid, task.id); await onChanged?.(); }
-        catch (error) { Alert.alert('Could not remove activity', error.message); }
-      } },
-    ]);
+  async function confirmDelete(task) {
+    if (!await confirmNotice('Remove this activity?', task.name, { confirmText: 'Remove', destructive: true })) return;
+    try { await deleteTask(uid, task.id); await onChanged?.(); }
+    catch (error) { showNotice('Could not remove activity', error.message); }
   }
 
   return <Page keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled">

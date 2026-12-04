@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
 import { findConflicts, findFreeSlot } from '../reminders/conflicts.js';
 import { getNextOutages } from '../reminders/nextOutage.js';
 import { getOutageMessage } from '../reminders/messages.js';
 import { t } from '../i18n/strings.js';
 import { colors } from '../theme/colors.js';
 import { ActionButton, AppTabIcon, Card, Field, Heading, Page, UtilityMascot } from './components.js';
+import { showNotice } from '../utils/feedback.js';
 
 function localDateTime(date) {
   const pad = (number) => String(number).padStart(2, '0');
@@ -30,12 +31,12 @@ export default function DashboardScreen({ schedules, tasks, providerUpdates = []
   const outages = useMemo(() => getNextOutages(schedules, now), [schedules, now]);
   const conflicts = (tasks || []).flatMap((task) => findConflicts(task, schedules).map((conflict) => ({ task, conflict })));
   async function saveCorrection() {
-    if (!selected || !actualStart || !actualEnd) return Alert.alert(t('Add actual times'), t('Enter when the outage actually started and ended.'));
+    if (!selected || !actualStart || !actualEnd) return showNotice(t('Add actual times'), t('Enter when the outage actually started and ended.'));
     try {
       await onCorrection({ scheduleId: selected.scheduleId, date: localDateTime(selected.start).slice(0, 10), scheduledStart: localDateTime(selected.start), actualStart, actualEnd });
       setSelected(null);
-      Alert.alert(t('Saved'), t('Thanks for helping improve your schedule.'));
-    } catch (error) { Alert.alert(t('Could not save'), error.message); }
+      showNotice(t('Saved'), t('Thanks for helping improve your schedule.'));
+    } catch (error) { showNotice(t('Could not save'), error.message); }
   }
   const next = outages.filter((item) => !item.isActive).sort((a, b) => a.start - b.start)[0];
   return <Page>
@@ -83,7 +84,7 @@ export default function DashboardScreen({ schedules, tasks, providerUpdates = []
         </Card>;
       })}
     </View>
-    <Card style={{ backgroundColor: '#F0EAFE' }}>
+    <Card style={{ backgroundColor: '#F0F5E9' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}><Text style={{ color: colors.ink, fontSize: 21, fontWeight: '700' }}>My routine</Text><Text style={{ color: colors.muted }}>Cooking, laundry, and other daily activities</Text></View>
         <AppTabIcon name="routine" color={colors.accent} size={28} />

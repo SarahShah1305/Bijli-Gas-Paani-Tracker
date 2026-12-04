@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { getOutageMessage } from './messages.js';
 import { timeParts } from './nextOutage.js';
@@ -29,6 +30,7 @@ export function buildReminderPlan(schedules = [], settings = {}) {
 }
 
 export async function requestReminderPermissions() {
+  if (Platform.OS === 'web') return false;
   if (Notifications.setNotificationChannelAsync) {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Outage reminders', importance: 4,
@@ -42,6 +44,7 @@ export async function requestReminderPermissions() {
 }
 
 export async function scheduleAllReminders(schedules, settings = {}) {
+  if (Platform.OS === 'web') return [];
   const existing = await Notifications.getAllScheduledNotificationsAsync();
   const taskReminders = existing.filter((item) => item.content?.data?.taskId);
   await Notifications.cancelAllScheduledNotificationsAsync();
@@ -71,6 +74,7 @@ export async function scheduleAllReminders(schedules, settings = {}) {
 }
 
 export async function cancelTaskReminder(taskId) {
+  if (Platform.OS === 'web') return;
   const target = `task-${String(taskId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   const notifications = await Notifications.getAllScheduledNotificationsAsync();
   const match = notifications.find((item) => item.identifier === target || item.content?.data?.taskId === taskId);
@@ -78,6 +82,7 @@ export async function cancelTaskReminder(taskId) {
 }
 
 export async function scheduleTaskReminder(task, language = 'en') {
+  if (Platform.OS === 'web') return null;
   if (!task?.plannedAt) return null;
   const when = new Date(task.plannedAt);
   if (Number.isNaN(when.getTime()) || when <= new Date()) return null;
@@ -93,6 +98,7 @@ export async function scheduleTaskReminder(task, language = 'en') {
 }
 
 export async function scheduleTestReminder(language = 'en') {
+  if (Platform.OS === 'web') return null;
   const granted = await requestReminderPermissions();
   if (!granted) return null;
   return Notifications.scheduleNotificationAsync({

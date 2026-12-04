@@ -9,6 +9,9 @@
     "splash": { "backgroundColor": "#FFF9E8" },
     "ios": { "supportsTablet": true },
     "android": { "adaptiveIcon": { "backgroundColor": "#FFF9E8" } },
-    "plugins": ["expo-notifications"]
+    "plugins": [
+      ["expo-location", { "locationWhenInUsePermission": "Bijli Gas Pani uses your location once to find your local utility service area." }],
+      "expo-notifications"
+    ]
   }
 }

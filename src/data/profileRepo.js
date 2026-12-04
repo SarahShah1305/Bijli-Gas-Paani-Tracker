@@ -22,10 +22,20 @@ export async function getProfile(uid) {
 export async function saveProfile(uid, profile) {
   const current = await getProfile(uid);
   const next = { ...current, ...profile, settings: { ...current.settings, ...(profile.settings || {}) } };
-  await saveCache(`${uid}:profile`, next);
   if (firebaseReady) {
-    try { await setDoc(doc(db, 'users', uid), next, { merge: true }); } catch { await queueMutation(uid, 'profile', { type: 'set', id: uid, data: next }); }
+    try {
+      await setDoc(doc(db, 'users', uid), next, { merge: true });
+    } catch (error) {
+      if (error?.code === 'permission-denied' || error?.code === 'unauthenticated') {
+        throw new Error('Firebase blocked this profile save. Publish the owner-only rules from firestore.rules, then try again.');
+      }
+      if (!['unavailable', 'deadline-exceeded', 'network-request-failed', 'cancelled', 'unknown'].includes(error?.code)) {
+        throw new Error(`Firebase could not save this profile: ${error?.message || 'Please try again.'}`);
+      }
+      await queueMutation(uid, 'profile', { type: 'set', id: uid, data: next });
+    }
   }
+  await saveCache(`${uid}:profile`, next);
   const { scheduleAllReminders } = await import('../reminders/scheduler.js');
   const schedules = await loadCache(`${uid}:schedules`);
   await scheduleAllReminders(schedules || [], next.settings);
