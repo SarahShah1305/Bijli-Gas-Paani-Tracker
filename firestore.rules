@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function hasOnly(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function utility(value) {
+      return value in ['electricity', 'gas', 'water'];
+    }
+
+    function utilities(values) {
+      return values is list && values.size() <= 3
+        && values.hasOnly(['electricity', 'gas', 'water']);
+    }
+
+    function validTime(value) {
+      return value is string && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function validProfile() {
+      return hasOnly(['area', 'settings'])
+        && request.resource.data.area is string
+        && request.resource.data.area.size() <= 120
+        && request.resource.data.settings is map
+        && request.resource.data.settings.keys().hasOnly(['leadMinutes', 'enabledUtilities', 'language'])
+        && request.resource.data.settings.leadMinutes is int
+        && request.resource.data.settings.leadMinutes >= 0
+        && request.resource.data.settings.leadMinutes <= 1440
+        && utilities(request.resource.data.settings.enabledUtilities)
+        && request.resource.data.settings.language in ['en', 'ur'];
+    }
+
+    function validSchedule(scheduleId) {
+      return hasOnly(['id', 'utility', 'days', 'start', 'end'])
+        && request.resource.data.id == scheduleId
+        && utility(request.resource.data.utility)
+        && request.resource.data.days is list
+        && request.resource.data.days.size() >= 1
+        && request.resource.data.days.size() <= 7
+        && request.resource.data.days.hasOnly([0, 1, 2, 3, 4, 5, 6])
+        && validTime(request.resource.data.start)
+        && validTime(request.resource.data.end);
+    }
+
+    function validTask(taskId) {
+      return hasOnly(['id', 'name', 'durationMinutes', 'needs', 'plannedAt'])
+        && request.resource.data.id == taskId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 240
+        && request.resource.data.durationMinutes is int
+        && request.resource.data.durationMinutes >= 1
+        && request.resource.data.durationMinutes <= 1440
+        && utilities(request.resource.data.needs)
+        && (request.resource.data.plannedAt == null || request.resource.data.plannedAt is string);
+    }
+
+    function validCorrection(correctionId) {
+      return hasOnly(['id', 'scheduleId', 'date', 'scheduledStart', 'actualStart', 'actualEnd'])
+        && request.resource.data.id == correctionId
+        && request.resource.data.scheduleId is string
+        && request.resource.data.date is string
+        && request.resource.data.date.size() <= 32
+        && request.resource.data.scheduledStart is string
+        && request.resource.data.scheduledStart.size() <= 40
+        && request.resource.data.actualStart is string
+        && request.resource.data.actualStart.size() <= 40
+        && request.resource.data.actualEnd is string
+        && request.resource.data.actualEnd.size() <= 40;
+    }
+
+    function approvedProvider(uid, utilityName, areaName) {
+      return owns(uid)
+        && exists(/databases/$(database)/documents/providerAccess/$(uid))
+        && get(/databases/$(database)/documents/providerAccess/$(uid)).data.approved == true
+        && get(/databases/$(database)/documents/providerAccess/$(uid)).data.utility == utilityName
+        && get(/databases/$(database)/documents/providerAccess/$(uid)).data.area == areaName;
+    }
+
+    function validProviderApplication(uid) {
+      return hasOnly(['uid', 'companyName', 'registrationNumber', 'contactPhone', 'requestedUtility', 'requestedArea', 'status', 'submittedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.companyName is string
+        && request.resource.data.companyName.size() > 1
+        && request.resource.data.companyName.size() <= 120
+        && request.resource.data.registrationNumber is string
+        && request.resource.data.registrationNumber.size() > 2
+        && request.resource.data.registrationNumber.size() <= 80
+        && request.resource.data.contactPhone is string
+        && request.resource.data.contactPhone.size() >= 7
+        && request.resource.data.contactPhone.size() <= 24
+        && utility(request.resource.data.requestedUtility)
+        && request.resource.data.requestedArea is string
+        && request.resource.data.requestedArea.size() > 1
+        && request.resource.data.requestedArea.size() <= 120
+        && request.resource.data.status == 'pending'
+        && request.resource.data.submittedAt is string;
+    }
+
+    function validProviderUpdate(updateId) {
+      return hasOnly(['id', 'providerUid', 'companyName', 'utility', 'area', 'date', 'start', 'end', 'status', 'message', 'createdAt', 'updatedAt'])
+        && request.resource.data.id == updateId
+        && request.resource.data.providerUid == request.auth.uid
+        && request.resource.data.companyName == get(/databases/$(database)/documents/providerAccess/$(request.auth.uid)).data.companyName
+        && request.resource.data.utility in ['electricity', 'gas', 'water']
+        && request.resource.data.area == get(/databases/$(database)/documents/providerAccess/$(request.auth.uid)).data.area
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && validTime(request.resource.data.start)
+        && validTime(request.resource.data.end)
+        && request.resource.data.status in ['scheduled', 'cancelled']
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 300
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+    }
+
+    function canReadProviderUpdate() {
+      return request.auth != null && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.area == resource.data.area)
+        || approvedProvider(resource.data.providerUid, resource.data.utility, resource.data.area)
+      );
+    }
+
+    match /users/{uid} {
+      allow read: if owns(uid);
+      allow create, update: if owns(uid) && validProfile();
+      allow delete: if owns(uid);
+
+      match /schedules/{scheduleId} {
+        allow read: if owns(uid);
+        allow create, update: if owns(uid) && validSchedule(scheduleId);
+        allow delete: if owns(uid);
+      }
+
+      match /tasks/{taskId} {
+        allow read: if owns(uid);
+        allow create, update: if owns(uid) && validTask(taskId);
+        allow delete: if owns(uid);
+      }
+
+      match /corrections/{correctionId} {
+        allow read: if owns(uid);
+        allow create, update: if owns(uid) && validCorrection(correctionId);
+        allow delete: if owns(uid);
+      }
+    }
+
+    // A company may apply, but cannot grant itself publishing permission.
+    // Project owners review applications and create providerAccess/{uid} manually.
+    match /providerApplications/{uid} {
+      allow get: if owns(uid);
+      allow list: if false;
+      allow create: if owns(uid) && validProviderApplication(uid);
+      allow update, delete: if false;
+    }
+
+    // Provider approvals are provisioned by a trusted project owner only.
+    match /providerAccess/{uid} {
+      allow get: if owns(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    match /providerUpdates/{updateId} {
+      allow get, list: if canReadProviderUpdate();
+      allow create: if request.auth != null
+        && approvedProvider(request.auth.uid, request.resource.data.utility, request.resource.data.area)
+        && validProviderUpdate(updateId);
+      allow update: if request.auth != null
+        && resource.data.providerUid == request.auth.uid
+        && approvedProvider(resource.data.providerUid, resource.data.utility, resource.data.area)
+        && approvedProvider(request.resource.data.providerUid, request.resource.data.utility, request.resource.data.area)
+        && validProviderUpdate(updateId);
+      allow delete: if request.auth != null
+        && resource.data.providerUid == request.auth.uid
+        && approvedProvider(resource.data.providerUid, resource.data.utility, resource.data.area);
+    }
+  }
+}

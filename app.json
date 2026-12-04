@@ -1,15 +1,14 @@
 {
   "expo": {
-    "name": "Bijli Gas Paani Tracker",
-    "slug": "bijli-gas-paani-tracker",
+    "name": "Bijli Gas Pani Tracker",
+    "slug": "bijli-gas-pani-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
-    "assetBundlePatterns": [
-      "**/*"
-    ],
-    "plugins": [
-      "expo-font"
-    ]
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": { "backgroundColor": "#FFF9E8" },
+    "ios": { "supportsTablet": true },
+    "android": { "adaptiveIcon": { "backgroundColor": "#FFF9E8" } },
+    "plugins": ["expo-notifications"]
   }
 }

@@ -1,229 +1,157 @@
-import React, { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { useFonts } from "expo-font";
-import { NotoNastaliqUrdu_400Regular } from "@expo-google-fonts/noto-nastaliq-urdu";
-import PressableScale from "./src/components/PressableScale";
-import { loadSampleData } from "./harness/sampleData";
-import { useDirection } from "./src/hooks/useDirection";
-import { t } from "./src/i18n/strings";
-import { InsightsScreen } from "./src/screens/InsightsScreen";
-import { TasksScreen } from "./src/screens/TasksScreen";
-import { useTheme } from "./src/theme";
+import 'react-native-gesture-handler';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Keyboard, PanResponder, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NavigationContainer } from '@react-navigation/native';
+import { onAuthStateChanged } from 'firebase/auth';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import * as Notifications from 'expo-notifications';
+import { StatusBar } from 'expo-status-bar';
+import { auth, signOutUser } from './src/data/firebase.js';
+import { getProfile, saveProfile } from './src/data/profileRepo.js';
+import { listSchedules, subscribeSchedules } from './src/data/schedulesRepo.js';
+import { listTasks, subscribeTasks } from './src/data/tasksRepo.js';
+import { addCorrection, listCorrections } from './src/data/correctionsRepo.js';
+import { subscribeProviderUpdatesForArea } from './src/data/providerRepo.js';
+import { scheduleAllReminders } from './src/reminders/scheduler.js';
+import { t } from './src/i18n/strings.js';
+import { colors } from './src/theme/colors.js';
+import { AppTabIcon } from './src/screens/components.js';
+import LoginScreen from './src/screens/LoginScreen.js';
+import OnboardingScreen from './src/screens/OnboardingScreen.js';
+import ScheduleEntryScreen from './src/screens/ScheduleEntryScreen.js';
+import DashboardScreen from './src/screens/DashboardScreen.js';
+import TimelineScreen from './src/screens/TimelineScreen.js';
+import ChatScreen from './src/screens/ChatScreen.js';
+import SettingsScreen from './src/screens/SettingsScreen.js';
+import RoutineScreen from './src/screens/RoutineScreen.js';
+import { InsightsScreen } from './src/screens/InsightsScreen.js';
+import ProviderScreen from './src/screens/ProviderScreen.js';
 
-const tabs = ["tasks", "insights"];
+const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
+const SESSION_KEY = 'bgpt:session';
+
+function SwipeTabScreen({ navigation, children }) {
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const responder = React.useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, gesture) => !keyboardVisible
+      && Math.abs(gesture.dx) > 45
+      && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
+    onPanResponderRelease: (_, gesture) => {
+      if (Math.abs(gesture.dx) < 70) return;
+      const state = navigation.getState();
+      const index = state.routes.findIndex((route) => route.key === state.routes[state.index]?.key);
+      const next = Math.max(0, Math.min(state.routes.length - 1, index + (gesture.dx < 0 ? 1 : -1)));
+      if (next !== index) navigation.navigate(state.routes[next].name);
+    },
+  }), [keyboardVisible, navigation]);
+  return <View style={{ flex: 1 }} {...responder.panHandlers}>{children}</View>;
+}
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
+function MainTabs({ user, schedules, tasks, providerUpdates, profile, onProfileSaved, onSignOut, onCorrection, onChanged }) {
+  const language = profile?.settings?.language || 'en';
+  const labels = language === 'ur'
+    ? { home: 'گھر', routine: 'میرا معمول', planner: 'منصوبہ', settings: 'ترتیبات' }
+    : { home: 'Home', routine: 'My routine', planner: 'Planner', settings: 'Settings' };
+  const tabStyle = { headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.ink, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { fontSize: 12, fontWeight: '600' }, tabBarStyle: { backgroundColor: '#FFFFFF', borderTopColor: colors.border, height: 68, paddingTop: 6, paddingBottom: 7 } };
+  return <Tab.Navigator screenOptions={tabStyle}>
+    <Tab.Screen name="Home" options={{ title: labels.home, tabBarIcon: ({ color }) => <AppTabIcon name="home" color={color} /> }}>{(props) => <SwipeTabScreen navigation={props.navigation}><DashboardScreen {...props} uid={user.uid} schedules={schedules} tasks={tasks} providerUpdates={providerUpdates} profile={profile} onCorrection={onCorrection} /></SwipeTabScreen>}</Tab.Screen>
+    <Tab.Screen name="Routine" options={{ title: labels.routine, tabBarIcon: ({ color }) => <AppTabIcon name="routine" color={color} /> }}>{(props) => <SwipeTabScreen navigation={props.navigation}><RoutineScreen uid={user.uid} tasks={tasks} onChanged={onChanged} /></SwipeTabScreen>}</Tab.Screen>
+    <Tab.Screen name="Planner" options={{ title: labels.planner, tabBarIcon: ({ color }) => <AppTabIcon name="planner" color={color} /> }}>{(props) => <SwipeTabScreen navigation={props.navigation}><ChatScreen uid={user.uid} schedules={schedules} tasks={tasks} profile={profile} onChanged={onChanged} /></SwipeTabScreen>}</Tab.Screen>
+    <Tab.Screen name="Settings" options={{ title: labels.settings, tabBarIcon: ({ color }) => <AppTabIcon name="settings" color={color} /> }}>{(props) => <SwipeTabScreen navigation={props.navigation}><SettingsScreen uid={user.uid} profile={profile} onProfileSaved={onProfileSaved} onSignOut={onSignOut} onChanged={onChanged} /></SwipeTabScreen>}</Tab.Screen>
+  </Tab.Navigator>;
+}
 
 export default function App() {
-  return (
-    <SafeAreaProvider>
-      <GestureHandlerRootView style={appStyles.gestureRoot}>
-        <AppContent />
-      </GestureHandlerRootView>
-    </SafeAreaProvider>
-  );
-}
-
-function AppContent() {
-  const [fontsLoaded, fontError] = useFonts({ NotoNastaliqUrdu_400Regular });
-  const { colors, mode } = useTheme();
-  const [language, setLanguage] = useState("en");
-  const [tab, setTab] = useState("tasks");
-  const [tasks, setTasks] = useState([]);
+  const [user, setUser] = useState(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [profile, setProfile] = useState(null);
   const [schedules, setSchedules] = useState([]);
-  const [settingsVisible, setSettingsVisible] = useState(false);
-  const [sampleLoaded, setSampleLoaded] = useState(false);
-  const direction = useDirection(language);
-  const styles = useMemo(() => createAppStyles(colors, direction), [colors, direction.rtl]);
+  const [tasks, setTasks] = useState([]);
+  const [providerSnapshot, setProviderSnapshot] = useState({ uid: null, area: null, rows: [] });
+  const providerUpdates = providerSnapshot.uid === user?.uid && providerSnapshot.area === profile?.area
+    ? providerSnapshot.rows
+    : [];
 
-  if (fontError) throw fontError;
-  if (!fontsLoaded) {
-    return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-        <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} size="large" />
-        </View>
-      </SafeAreaView>
-    );
+  useEffect(() => {
+    if (auth) {
+      const unsubscribe = onAuthStateChanged(auth, (nextUser) => { setUser(nextUser); setSessionReady(true); });
+      return unsubscribe;
+    }
+    AsyncStorage.getItem(SESSION_KEY).then((value) => {
+      if (value) setUser(JSON.parse(value));
+    }).catch(() => {}).finally(() => setSessionReady(true));
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    let active = true;
+    getProfile(user.uid).then((value) => { if (active) setProfile(value); });
+    const stopSchedules = subscribeSchedules(user.uid, (rows) => {
+      if (!active) return;
+      setSchedules(rows);
+      scheduleAllReminders(rows, profile?.settings || {}).catch((error) => console.warn('Reminder sync failed:', error.message));
+    });
+    const stopTasks = subscribeTasks(user.uid, (rows) => { if (active) setTasks(rows); });
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        Promise.all([listSchedules(user.uid), listTasks(user.uid), listCorrections(user.uid), getProfile(user.uid)]).then(([nextSchedules, nextTasks, , nextProfile]) => {
+          if (active) { setSchedules(nextSchedules); setTasks(nextTasks); setProfile(nextProfile); }
+        });
+      }
+    });
+    return () => { active = false; stopSchedules(); stopTasks(); foreground.remove(); };
+  }, [user?.uid, profile?.settings]);
+
+  useEffect(() => {
+    if (!user?.uid || !profile?.area) return undefined;
+    const uid = user.uid;
+    const area = profile.area;
+    return subscribeProviderUpdatesForArea(area, (rows) => setProviderSnapshot({ uid, area, rows }));
+  }, [user?.uid, profile?.area]);
+
+  async function onSignedIn(nextUser) {
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ uid: nextUser.uid, email: nextUser.email || '' }));
+    setUser(nextUser);
+  }
+  async function onSignOut() {
+    await signOutUser();
+    await AsyncStorage.removeItem(SESSION_KEY);
+    setProfile(null);
+    setSchedules([]);
+    setTasks([]);
+    setUser(null);
+  }
+  async function handleProfileSave(next) {
+    const value = await saveProfile(user.uid, next);
+    setProfile(value);
+  }
+  async function handleCorrection(correction) {
+    return addCorrection(user.uid, { ...correction, id: `${Date.now()}` });
+  }
+  async function refreshData() {
+    if (!user?.uid) return;
+    const [nextSchedules, nextTasks] = await Promise.all([listSchedules(user.uid), listTasks(user.uid)]);
+    setSchedules(nextSchedules);
+    setTasks(nextTasks);
   }
 
-  const onAdd = (task) => setTasks((current) => [...current, task]);
-  const onEdit = (id, patch) =>
-    setTasks((current) => current.map((task) => (task.id === id ? { ...task, ...patch } : task)));
-  const onDelete = (id) => setTasks((current) => current.filter((task) => task.id !== id));
-
-  const loadSamples = () => {
-    const sampleData = loadSampleData();
-    setTasks(sampleData.tasks);
-    setSchedules(sampleData.schedules);
-    setSampleLoaded(true);
-  };
-
-  return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-      <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
-      <View style={[styles.topActions, { flexDirection: direction.rowDirection }]}>
-        <PressableScale
-          accessibilityLabel={t("app.changeLanguage", language)}
-          onPress={() => setLanguage((current) => (current === "en" ? "ur" : "en"))}
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>{language === "en" ? t("language.ur", language) : t("language.en", language)}</Text>
-        </PressableScale>
-        <PressableScale
-          accessibilityLabel={t("app.settings", language)}
-          onPress={() => setSettingsVisible(true)}
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>{t("app.settings", language)}</Text>
-        </PressableScale>
-      </View>
-
-      <View style={styles.content}>
-        {tab === "tasks" ? (
-          <TasksScreen
-            tasks={tasks}
-            onAdd={onAdd}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            language={language}
-          />
-        ) : (
-          <InsightsScreen schedules={schedules} language={language} />
-        )}
-      </View>
-
-      <View style={[styles.tabBar, { marginBottom: 8 }]}>
-        {tabs.map((item) => (
-          <PressableScale
-            key={item}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === item }}
-            onPress={() => setTab(item)}
-            style={[styles.tabButton, tab === item && styles.tabButtonSelected]}
-          >
-            <Text style={[styles.tabText, tab === item && styles.tabTextSelected]}>
-              {t(`app.${item}`, language)}
-            </Text>
-          </PressableScale>
-        ))}
-      </View>
-
-      <SettingsModal
-        visible={settingsVisible}
-        sampleLoaded={sampleLoaded}
-        language={language}
-        styles={styles}
-        onClose={() => setSettingsVisible(false)}
-        onLoadSamples={loadSamples}
-      />
-    </SafeAreaView>
-  );
+  if (!sessionReady || (user && !profile)) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.ink} /><StatusBar style="dark" /></View>;
+  return <NavigationContainer>
+    <StatusBar style="dark" />
+    {!user ? <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="Login">{() => <LoginScreen onSignedIn={onSignedIn} />}</Stack.Screen></Stack.Navigator>
+      : !profile?.area ? <Stack.Navigator><Stack.Screen name="Welcome" options={{ title: t('Welcome') }}>{() => <OnboardingScreen profile={profile} onSave={handleProfileSave} />}</Stack.Screen></Stack.Navigator>
+        : <Stack.Navigator screenOptions={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.ink }}><Stack.Screen name="Home" options={{ headerShown: false }}>{() => <MainTabs user={user} schedules={schedules} tasks={tasks} providerUpdates={providerUpdates} profile={profile} onProfileSaved={setProfile} onSignOut={onSignOut} onCorrection={handleCorrection} onChanged={refreshData} />}</Stack.Screen><Stack.Screen name="ScheduleEntry" initialParams={{ uid: user.uid }} options={{ title: t('Schedule') }}>{(props) => <ScheduleEntryScreen {...props} uid={user.uid} onChanged={refreshData} />}</Stack.Screen><Stack.Screen name="Timeline" options={{ title: t('Timeline', profile?.settings?.language || 'en') }}>{(props) => <TimelineScreen {...props} schedules={schedules} />}</Stack.Screen><Stack.Screen name="Insights" options={{ title: t('Insights', profile?.settings?.language || 'en') }}>{() => <InsightsScreen schedules={schedules} />}</Stack.Screen><Stack.Screen name="ProviderAccess" options={{ title: 'Utility company' }}>{() => <ProviderScreen uid={user.uid} profile={profile} />}</Stack.Screen></Stack.Navigator>}
+  </NavigationContainer>;
 }
-
-function SettingsModal({ visible, sampleLoaded, language, styles, onClose, onLoadSamples }) {
-  return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-      <View style={styles.modalRoot}>
-        <PressableScale
-          accessibilityLabel={t("settings.close", language)}
-          onPress={onClose}
-          style={styles.modalScrim}
-        />
-        <View style={styles.settingsCard}>
-          <View style={styles.settingsHeader}>
-            <Text style={styles.settingsTitle}>{t("settings.title", language)}</Text>
-            <PressableScale
-              accessibilityLabel={t("settings.close", language)}
-              onPress={onClose}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeGlyph}>×</Text>
-            </PressableScale>
-          </View>
-          <Text style={styles.settingsBody}>{t("settings.sampleDescription", language)}</Text>
-          <PressableScale
-            accessibilityLabel={t("settings.sampleData", language)}
-            onPress={onLoadSamples}
-            style={styles.sampleButton}
-          >
-            <Text style={styles.sampleButtonText}>{t("settings.sampleData", language)}</Text>
-          </PressableScale>
-          {sampleLoaded ? <Text style={styles.loadedText}>{t("settings.sampleLoaded", language)}</Text> : null}
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-function createAppStyles(colors, direction) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    loading: { flex: 1, alignItems: "center", justifyContent: "center" },
-    topActions: {
-      minHeight: 48,
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: 20,
-      gap: 12,
-    },
-    actionButton: {
-      minHeight: 44,
-      minWidth: 48,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      backgroundColor: colors.card,
-    },
-    actionText: { color: colors.accent, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily, lineHeight: 14 * direction.lineHeightMultiplier },
-    content: { flex: 1 },
-    tabBar: {
-      flexDirection: direction.rowDirection,
-      marginHorizontal: 20,
-      marginTop: 8,
-      padding: 6,
-      borderRadius: 24,
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.border,
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.16,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 7 },
-      elevation: 10,
-    },
-    tabButton: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 18 },
-    tabButtonSelected: { backgroundColor: colors.accentSoft },
-    tabText: { color: colors.muted, fontSize: 14, fontWeight: "700", fontFamily: direction.fontFamily, lineHeight: 14 * direction.lineHeightMultiplier },
-    tabTextSelected: { color: colors.accent },
-    modalRoot: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: colors.scrim },
-    modalScrim: { ...StyleSheet.absoluteFillObject },
-    settingsCard: {
-      padding: 22,
-      gap: 16,
-      borderRadius: 28,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-    },
-    settingsHeader: { flexDirection: direction.rowDirection, alignItems: "center", justifyContent: "space-between" },
-    settingsTitle: { color: colors.text, fontSize: 22, fontWeight: "800", fontFamily: direction.fontFamily, lineHeight: 22 * direction.lineHeightMultiplier, textAlign: direction.textAlign, writingDirection: direction.writingDirection },
-    settingsBody: { color: colors.muted, fontSize: 15, lineHeight: 27, fontFamily: direction.fontFamily, textAlign: direction.textAlign, writingDirection: direction.writingDirection },
-    closeButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: colors.accentSoft },
-    closeGlyph: { color: colors.accent, fontSize: 24 },
-    sampleButton: { minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.accent },
-    sampleButtonText: { color: colors.background, fontSize: 15, fontWeight: "800", fontFamily: direction.fontFamily, lineHeight: 15 * direction.lineHeightMultiplier },
-    loadedText: { color: colors.accent, fontSize: 14, fontWeight: "700", textAlign: direction.textAlign, fontFamily: direction.fontFamily, lineHeight: 14 * direction.lineHeightMultiplier },
-  });
-}
-
-const appStyles = StyleSheet.create({ gestureRoot: { flex: 1 } });
