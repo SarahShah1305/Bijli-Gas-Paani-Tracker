@@ -6,6 +6,15 @@ import { flushMutations, queueMutation } from './syncQueue.js';
 const cacheKey = (uid, collectionName) => `${uid}:${collectionName}`;
 const safeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+function reportPermissionFailure(error) {
+  if (error?.code === 'permission-denied' || error?.code === 'unauthenticated') {
+    throw new Error('Firebase blocked this save. Check that you are signed in and that firestore.rules has been published.');
+  }
+  if (!['unavailable', 'deadline-exceeded', 'network-request-failed', 'cancelled', 'unknown'].includes(error?.code)) {
+    throw new Error(`Firebase could not save this change: ${error?.message || 'Please try again.'}`);
+  }
+}
+
 export function createCollectionRepo(collectionName, refresh = async () => {}) {
   const path = (uid) => `users/${uid}/${collectionName}`;
   async function list(uid) {
@@ -27,30 +36,39 @@ export function createCollectionRepo(collectionName, refresh = async () => {}) {
     return rows;
   }
   async function add(uid, value) {
-    const rows = await loadCache(cacheKey(uid, collectionName)) || [];
+    const rows = await loadCache(cacheKey(uid, collectionName)) || await list(uid) || [];
     const item = { ...value, id: value.id || safeId() };
-    await saveRows(uid, [...rows, item]);
     if (firebaseReady) {
-      try { await setDoc(doc(db, path(uid), item.id), item); } catch { await queueMutation(uid, collectionName, { type: 'set', id: item.id, data: item }); }
+      try { await setDoc(doc(db, path(uid), item.id), item); } catch (error) {
+        reportPermissionFailure(error);
+        await queueMutation(uid, collectionName, { type: 'set', id: item.id, data: item });
+      }
     }
+    await saveRows(uid, [...rows, item]);
     return item;
   }
   async function update(uid, id, patch) {
     const rows = await loadCache(cacheKey(uid, collectionName)) || await list(uid);
     const updated = rows.map((row) => (row.id === id ? { ...row, ...patch, id } : row));
-    await saveRows(uid, updated);
     const item = updated.find((row) => row.id === id);
     if (firebaseReady && item) {
-      try { await setDoc(doc(db, path(uid), id), item, { merge: true }); } catch { await queueMutation(uid, collectionName, { type: 'set', id, data: item }); }
+      try { await setDoc(doc(db, path(uid), id), item, { merge: true }); } catch (error) {
+        reportPermissionFailure(error);
+        await queueMutation(uid, collectionName, { type: 'set', id, data: item });
+      }
     }
+    await saveRows(uid, updated);
     return item || null;
   }
   async function remove(uid, id) {
     const rows = await loadCache(cacheKey(uid, collectionName)) || await list(uid);
-    await saveRows(uid, rows.filter((row) => row.id !== id));
     if (firebaseReady) {
-      try { await deleteDoc(doc(db, path(uid), id)); } catch { await queueMutation(uid, collectionName, { type: 'delete', id }); }
+      try { await deleteDoc(doc(db, path(uid), id)); } catch (error) {
+        reportPermissionFailure(error);
+        await queueMutation(uid, collectionName, { type: 'delete', id });
+      }
     }
+    await saveRows(uid, rows.filter((row) => row.id !== id));
   }
   function subscribe(uid, callback) {
     flushMutations(uid, collectionName);
