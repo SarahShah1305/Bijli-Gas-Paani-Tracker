@@ -73,7 +73,7 @@ service cloud.firestore {
         && request.resource.data.durationMinutes <= 1440
         && utilities(request.resource.data.needs)
         && (request.resource.data.plannedAt == null || request.resource.data.plannedAt is string)
-        && (!('usualTime' in request.resource.data) || request.resource.data.usualTime == null || validTime(request.resource.data.usualTime));
+        && (!request.resource.data.keys().hasAny(['usualTime']) || request.resource.data.usualTime == null || validTime(request.resource.data.usualTime));
     }
 
     function validCorrection(correctionId) {
