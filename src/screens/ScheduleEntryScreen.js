@@ -3,8 +3,9 @@ import { Pressable, Text, View } from 'react-native';
 import { addSchedule, deleteSchedule, updateSchedule } from '../data/schedulesRepo.js';
 import { t } from '../i18n/strings.js';
 import { colors } from '../theme/colors.js';
-import { ActionButton, Card, Field, Heading, Page, UtilityMascot } from './components.js';
+import { ActionButton, Card, Heading, Page, UtilityMascot } from './components.js';
 import { confirmNotice, showNotice } from '../utils/feedback.js';
+import TimeOfDayField from '../components/TimeOfDayField.js';
 
 const utilities = ['electricity', 'gas', 'water'];
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -42,9 +43,9 @@ export default function ScheduleEntryScreen({ uid, route, navigation, onChanged 
     <Text style={{ color: colors.ink, fontSize: 18, fontWeight: '700' }}>2. Which days?</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{weekdays.map((label, day) => <Pressable key={label} accessibilityRole="checkbox" accessibilityState={{ checked: days.includes(day) }} onPress={() => toggleDay(day)} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, borderRadius: 14, backgroundColor: days.includes(day) ? colors.primary : colors.secondarySoft }}><Text style={{ color: days.includes(day) ? '#FFFFFF' : colors.ink, fontWeight: '600' }}>{t(label)}</Text></Pressable>)}</View>
     <Text style={{ color: colors.ink, fontSize: 18, fontWeight: '700' }}>3. What time does it start and end?</Text>
-    <Field label={t('Outage starts (HH:mm)')} value={start} onChangeText={setStart} placeholder="09:00" keyboardType="numbers-and-punctuation" />
-    <Field label={t('Outage ends (HH:mm)')} value={end} onChangeText={setEnd} placeholder="11:00" keyboardType="numbers-and-punctuation" />
-    <Text style={{ color: colors.muted, lineHeight: 21 }}>Use 24-hour time, like 14:30 for 2:30 PM. If the end time is earlier than the start, it continues overnight.</Text>
+    <TimeOfDayField label={t('Outage starts')} value={start} onChange={setStart} accessibilityLabel="Outage start" />
+    <TimeOfDayField label={t('Outage ends')} value={end} onChange={setEnd} accessibilityLabel="Outage end" />
+    <Text style={{ color: colors.muted, lineHeight: 21 }}>Choose AM or PM for each time. If the end time is earlier than the start, it continues overnight.</Text>
     <ActionButton title={busy ? t('Loading') : existing ? 'Save changes' : 'Save outage times'} onPress={save} disabled={busy} />
     {existing ? <ActionButton title={t('Delete schedule')} secondary onPress={remove} /> : null}
   </Card></Page>;

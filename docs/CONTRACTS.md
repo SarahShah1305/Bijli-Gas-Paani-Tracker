@@ -6,12 +6,12 @@ All data functions are async and return plain objects.
 
 ```js
 { id: "s1", utility: "electricity", days: [1,2,3,4,5,6], start: "09:00", end: "11:00" }
-{ id: "t1", name: "Do laundry", durationMinutes: 60, needs: ["electricity","water"], plannedAt: "2026-12-05T15:00:00" } // or null
+{ id: "t1", name: "Do laundry", durationMinutes: 60, needs: ["electricity","water"], plannedAt: "2026-12-05T15:00:00", usualTime: "15:00" } // plannedAt and usualTime may be null
 { id, scheduleId, date, scheduledStart, actualStart, actualEnd }
 { leadMinutes: 60, enabledUtilities: ["electricity","gas","water"], language: "en" } // language is en or ur
 ```
 
-Utilities are `electricity`, `gas`, and `water`. Days use 0=Sunday through 6=Saturday. Times use 24-hour `HH:mm`. An end earlier than start crosses midnight and belongs to the day it starts on. Task `plannedAt` may be null. Settings language is `en` or `ur`.
+Utilities are `electricity`, `gas`, and `water`. Days use 0=Sunday through 6=Saturday. Times are stored as 24-hour `HH:mm`; outage and activity entry screens show 12-hour time with AM/PM. An end earlier than start crosses midnight and belongs to the day it starts on. Task `plannedAt` and `usualTime` may be null. Settings language is `en` or `ur`.
 
 ## Firestore layout
 

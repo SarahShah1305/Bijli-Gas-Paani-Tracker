@@ -65,27 +65,43 @@ export async function sendPlannerMessage({ message, uid, schedules, tasks, setti
   const state = { schedules: toolContext.schedules, tasks: toolContext.tasks, settings: toolContext.settings, currentLocalTime: currentTime.toString(), currentIsoTime: currentTime.toISOString() };
   const contextText = `Current app state (use this in your answer): ${JSON.stringify(state)}\nUser message: ${message}`;
   const history = [{ role: 'user', parts: [{ text: contextText }] }];
-  const first = await generateGeminiContent({ contents: history, tools: plannerTools, systemInstruction: systemPrompt });
-  const candidate = first?.candidates?.[0]?.content;
-  const functionCalls = responseParts(first).map((part) => part.functionCall).filter(Boolean);
-  if (!functionCalls.length) return { text: responseText(first), actions: [] };
-
-  history.push(candidate);
   const actions = [];
-  const responses = [];
-  for (const call of functionCalls) {
-    try {
-      const result = await executePlannerTool(call.name, call.args || {}, toolContext);
-      actions.push({ name: call.name, result });
-      responses.push({ functionResponse: { name: call.name, response: { result } } });
-    } catch (error) {
-      actions.push({ name: call.name, error: error.message });
-      responses.push({ functionResponse: { name: call.name, response: { error: error.message } } });
+  let response = await generateGeminiContent({ contents: history, tools: plannerTools, systemInstruction: systemPrompt });
+
+  // Gemini can request more than one tool round (for example, inspect outages,
+  // then check a suggested task). Continue the conversation until it returns
+  // natural language instead of treating a second tool call as an empty reply.
+  for (let round = 0; round < 4; round += 1) {
+    const candidate = response?.candidates?.[0]?.content;
+    const functionCalls = responseParts(response).map((part) => part.functionCall).filter(Boolean);
+    if (!functionCalls.length) return { text: responseText(response) || noTextReply(response), actions };
+    if (!candidate) return { text: noTextReply(response), actions };
+
+    history.push(candidate);
+    const responses = [];
+    for (const call of functionCalls) {
+      try {
+        const result = await executePlannerTool(call.name, call.args || {}, toolContext);
+        actions.push({ name: call.name, result });
+        responses.push({ functionResponse: { name: call.name, response: { result } } });
+      } catch (error) {
+        actions.push({ name: call.name, error: error.message });
+        responses.push({ functionResponse: { name: call.name, response: { error: error.message } } });
+      }
     }
+    history.push({ role: 'user', parts: responses });
+    response = await generateGeminiContent({ contents: history, tools: plannerTools, systemInstruction: systemPrompt });
   }
-  history.push({ role: 'user', parts: responses });
-  const followUp = await generateGeminiContent({ contents: history, tools: plannerTools, systemInstruction: systemPrompt });
-  return { text: responseText(followUp) || 'I checked the request, but could not prepare a reply. Please try again.', actions };
+  return { text: responseText(response) || 'I finished checking your request, but the planner did not give a final message. Please try asking in a shorter way.', actions };
+}
+
+function noTextReply(response) {
+  const blockReason = response?.promptFeedback?.blockReason;
+  if (blockReason) return 'I could not answer that request. Please rephrase it and try again.';
+  const finishReason = response?.candidates?.[0]?.finishReason;
+  if (finishReason === 'MAX_TOKENS') return 'That reply was too long to finish. Please try a shorter question.';
+  if (finishReason === 'SAFETY') return 'I could not answer that request. Please rephrase it and try again.';
+  return 'Gemini returned no written reply. Please try again, or ask a shorter question.';
 }
 
 export async function refreshContext(uid) {

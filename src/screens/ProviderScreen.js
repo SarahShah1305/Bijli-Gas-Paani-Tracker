@@ -7,6 +7,7 @@ import {
 } from '../data/providerRepo.js';
 import { ActionButton, Card, Field, Heading, Page, UtilityMascot } from './components.js';
 import { showNotice } from '../utils/feedback.js';
+import TimeOfDayField from '../components/TimeOfDayField.js';
 
 const utilities = ['electricity', 'gas', 'water'];
 const label = (value) => value[0].toUpperCase() + value.slice(1);
@@ -69,7 +70,7 @@ export default function ProviderScreen({ uid, profile }) {
 
   async function publish() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
-      return showNotice('Check date and times', 'Use YYYY-MM-DD for the date and 24-hour HH:MM times.');
+      return showNotice('Check date and times', 'Use YYYY-MM-DD for the date and enter valid hours, minutes, and AM or PM.');
     }
     setSaving(true);
     try {
@@ -96,8 +97,8 @@ export default function ProviderScreen({ uid, profile }) {
     <Heading subtitle="This update will appear for people whose saved area matches your service area.">Post a supply update</Heading>
     <Card>
       <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-12-04" />
-      <Field label="Supply off from (24-hour time)" value={start} onChangeText={setStart} placeholder="09:00" />
-      <Field label="Supply back at (24-hour time)" value={end} onChangeText={setEnd} placeholder="11:00" />
+      <TimeOfDayField label="Supply off from" value={start} onChange={setStart} accessibilityLabel="Supply off from" />
+      <TimeOfDayField label="Supply back at" value={end} onChange={setEnd} accessibilityLabel="Supply back at" />
       <Field label="Note for residents (optional)" value={message} onChangeText={setMessage} placeholder="Planned maintenance in your area" multiline />
       <ActionButton title={saving ? 'Publishing…' : 'Publish area update'} disabled={saving} onPress={publish} />
     </Card>
